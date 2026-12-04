@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Three.js Rotating Letter A</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #1a1a2e; font-family: sans-serif; }
+        canvas { display: block; }
+        #info {
+            position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+            color: #eaeaea; text-align: center; pointer-events: none;
+            text-shadow: 0 0 10px rgba(0, 200, 255, 0.5);
+        }
+    </style>
+    <!-- Use Import Maps for clean ES Module imports (supported in all modern browsers) -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@latest/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@latest/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+<body>
+    <div id="info">Rotating Letter 'A' — Pure Three.js (No Font Loader)</div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // --- 1. CORE SETUP ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x1a1a2e);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(0, 0, 15);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+
+        // Controls (Optional: allows user to drag/zoom)
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = true; // Auto rotates camera if user doesn't interact
+        controls.autoRotateSpeed = 0.5;
+
+        // --- 2. CREATE THE LETTER 'A' GEOMETRY (Programmatic, No Fonts) ---
+
+        // Define the 2D Shape of an 'A'
+        const shape = new THREE.Shape();
+        const width = 5;
+        const height = 7;
+        const thickness = 1; // Stroke width
+        const holeWidth = width * 0.4;
+        const holeHeight = height * 0.4;
+        const crossbarY = height * 0.35;
+
+        // Outer contour (Clockwise)
+        // Start bottom-left
+        shape.moveTo(-width / 2, -height / 2);
+        // Top peak
+        shape.lineTo(0, height / 2);
+        // Bottom-right
+        shape.lineTo(width / 2, -height / 2);
+        // Inner bottom-right (start hole)
+        shape.lineTo(width / 2 - thickness, -height / 2);
+        // Inner top-right
+        shape.lineTo(thickness, height / 2 - thickness * 1.5); // Approx inner peak
+        // Inner top-left
+        shape.lineTo(-thickness, height / 2 - thickness * 1.5);
+        // Inner bottom-left
+        shape.lineTo(-width / 2 + thickness, -height / 2);
+        shape.lineTo(-width / 2, -height / 2); // Close outer
+
+        // Define Hole (Counter-clockwise) - The triangle void inside the A
+        const holePath = new THREE.Path();
+        holePath.moveTo(0, height / 2 - thickness * 2.5); // Inner top
+        holePath.lineTo(holeWidth / 2, -height / 2 + thickness + crossbarY); // Inner bottom right
+        holePath.lineTo(-holeWidth / 2, -height / 2 + thickness + crossbarY); // Inner bottom left
+        holePath.closePath(); // Inner top
+        shape.holes.push(holePath);
+
+        // Extrude Settings
+        const extrudeSettings = {
+            depth: 1.5,
+            bevelEnabled: true,
+            bevelSegments: 4,
+            steps: 1,
+            bevelSize: 0.15,
+            bevelThickness: 0.15
+        };
+
+        const geometry = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+        geometry.center(); // Center geometry at (0,0,0)
+
+        // --- 3. MATERIALS & LIGHTS ---
+
+        // Custom Shader-like Material using MeshStandardMaterial for nice reflections
+        const material = new THREE.MeshStandardMaterial({
+            color: 0x00ffff,      // Cyan
+            metalness: 0.8,
+            roughness: 0.2,
+            emissive: 0x004444,   // Subtle glow tint
+            emissiveIntensity: 0.3
+        });
+
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        scene.add(mesh);
+
+        // Add a "wireframe" overlay for a techy look
+        const wireGeo = new THREE.EdgesGeometry(geometry);
+        const wireMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4 });
+        const wireframe = new THREE.LineSegments(wireGeo, wireMat);
+        mesh.add(wireframe); // Attach to mesh so it rotates together
+
+        // --- LIGHTS ---
+        // Ambient
+        scene.add(new THREE.AmbientLight(0xffffff, 1.5));
+
+        // Key Light (Main)
+        const keyLight = new THREE.DirectionalLight(0xffffff, 3);
+        keyLight.position.set(5, 10, 7);
+        keyLight.castShadow = true;
+        keyLight.shadow.mapSize.set(2048, 2048);
+        keyLight.shadow.camera.near = 0.5;
+        keyLight.shadow.camera.far = 50;
+        keyLight.shadow.camera.left = -10;
+        keyLight.shadow.camera.right = 10;
+        keyLight.shadow.camera.top = 10;
+        keyLight.shadow.camera.bottom = -10;
+        scene.add(keyLight);
+
+        // Rim Light (Pink/Blue contrast)
+        const rimLight1 = new THREE.DirectionalLight(0xff00ff, 1.5);
+        rimLight1.position.set(-8, 2, -5);
+        scene.add(rimLight1);
+
+        const rimLight2 = new THREE.DirectionalLight(0x00ffff, 1.5);
+        rimLight2.position.set(8, -2, -5);
+        scene.add(rimLight2);
+
+        // --- 4. ANIMATION LOOP ---
+        let time = 0;
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            time += 0.01;
+
+            // 1. Rotate the Mesh itself (Local rotation)
+            mesh.rotation.y = time * 0.4;
+                        mesh.rotation.x = Math.sin(time * 0.5) * 0.15; // Slight nod
+                        mesh.rotation.z = Math.cos(time * 0.3) * 0.1;  // Slight tilt
+            
+                        // 2. Animate Material Emissive Intensity (Pulse)
+                        material.emissiveIntensity = 0.3 + Math.sin(time * 2) * 0.15;
+            
+                        // 3. Update Controls (needed for damping/autoRotate)
+                        controls.update();
+            
+                        renderer.render(scene, camera);
+                    }
+            
+                    // --- 5. RESIZE HANDLER ---
+                    window.addEventListener('resize', () => {
+                        camera.aspect = window.innerWidth / window.innerHeight;
+                        camera.updateProjectionMatrix();
+                        renderer.setSize(window.innerWidth, window.innerHeight);
+                    });
+            
+                    animate();
+                </script>
+            </body>
+            </html>
